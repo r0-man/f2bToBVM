@@ -1,0 +1,18 @@
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1
+
+backend = auto
+usedns = warn
+
+bantime = 30d
+findtime = 5m
+maxretry = 5
+
+destemail = root@localhost
+sender = b24@domain.ltd
+mta = sendmail
+
+banaction = firewallcmd-rich-rules
+banaction_allports = firewallcmd-rich-rules
+
+action = %(action_)s

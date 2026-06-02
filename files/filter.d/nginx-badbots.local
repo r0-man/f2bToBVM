@@ -1,0 +1,3 @@
+[Definition]
+
+badbotscustom = EmailCollector|WebEMailExtrac|TrackBack/1\.02|sogou music spider|(?:Mozilla/\d+\.\d+ )?Jorgee|Custom-AsyncHttpClient|zgrab\/0\.x|abuse\.xmco\.fr|\+https\://about\.censys\.io/|\+https\://www\.cyberok\.ru/policy\.html|https\://internet-measurement\.com|scaninfo@paloaltonetworks\.com|onlyscans\.com/about|\+https\://modat\.io/|\+https\://www\.nokia\.com/genomecrawler|TLM-Audit-Scanner\/1\.0|Crusader\/1\.0|sqlmap|nikto|masscan|ZmEu|zgrab|Nmap|acunetix|nessus|OpenVAS|CensysInspect|PetalBot|Bytespider|Umai-Scanner|l9explore|l9tcpid

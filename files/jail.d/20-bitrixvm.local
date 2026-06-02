@@ -1,0 +1,140 @@
+[sshd]
+enabled = true
+filter = sshd
+port = __SSH_PORT__
+logpath = %(sshd_log)s
+backend = %(sshd_backend)s
+findtime = 2m
+maxretry = 3
+bantime = 30d
+action = %(action_mwl)s
+
+
+[nginx-badbots]
+enabled = true
+filter = nginx-badbots
+port = http,https
+logpath = /var/log/nginx/*access*.log
+backend = auto
+findtime = 5m
+maxretry = 1
+bantime = 30d
+action = %(action_)s
+
+
+[nginx-bad-scan]
+enabled = true
+filter = nginx-bad-scan
+port = http,https
+logpath = /var/log/nginx/*access*.log
+backend = auto
+findtime = 5m
+maxretry = 1
+bantime = 30d
+action = %(action_)s
+
+
+[bitrix-auth-post]
+enabled = true
+filter = bitrix-auth-post
+port = http,https
+logpath = /var/log/nginx/*access*.log
+backend = auto
+findtime = 5m
+maxretry = 10
+bantime = 12h
+action = %(action_mwl)s
+
+
+[bitrix-rest-abuse]
+enabled = true
+filter = bitrix-rest-abuse
+port = http,https
+logpath = /var/log/nginx/*access*.log
+backend = auto
+findtime = 10m
+maxretry = 20
+bantime = 12h
+action = %(action_mwl)s
+
+
+[recidive]
+enabled = true
+filter = recidive
+logpath = /var/log/fail2ban.log
+backend = auto
+findtime = 1d
+maxretry = 3
+bantime = 30d
+banaction = %(banaction_allports)s
+action = %(action_)s
+
+
+[nginx-limit-req]
+enabled = false
+filter = nginx-limit-req
+port = http,https
+logpath = /var/log/nginx/*error*.log
+backend = auto
+findtime = 10m
+maxretry = 5
+bantime = 12h
+action = %(action_mwl)s
+
+
+[permanent-ban]
+enabled = false
+filter = permanent-ban
+logpath = /var/log/fail2ban-permanent-ban.log
+backend = auto
+findtime = 1d
+maxretry = 1
+bantime = -1
+banaction = %(banaction_allports)s
+action = %(action_)s
+
+
+[nginx-http-auth]
+enabled = false
+
+[nginx-botsearch]
+enabled = false
+
+[nginx-bad-request]
+enabled = false
+
+[nginx-noscript]
+enabled = false
+
+[nginx-forbidden]
+enabled = false
+
+[mysqld-auth]
+enabled = false
+
+[apache-auth]
+enabled = false
+
+[apache-badbots]
+enabled = false
+
+[apache-noscript]
+enabled = false
+
+[apache-overflows]
+enabled = false
+
+[apache-nohome]
+enabled = false
+
+[apache-botsearch]
+enabled = false
+
+[apache-fakegooglebot]
+enabled = false
+
+[apache-modsecurity]
+enabled = false
+
+[apache-shellshock]
+enabled = false
