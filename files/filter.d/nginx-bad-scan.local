@@ -1,0 +1,8 @@
+[Definition]
+failregex = %(known/failregex)s
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:wp-admin|wp-login\.php|xmlrpc\.php|wp-content|wp-includes)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:\.git|\.svn|\.hg|\.DS_Store|id_rsa)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:actuator|metrics|prometheus|debug/pprof|server-status)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:_ignition/execute-solution|vendor/phpunit/phpunit/src/Util/PHP/eval-stdin\.php|phpunit/phpunit/src/Util/PHP/eval-stdin\.php)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:shell|webshell|cmd|upload|filemanager|wso)(?:\.php)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"
+            (?i)^\s*<HOST>\s+-\s+-\s+\[[^\]]+\]\s+(?:400|401|403|404|405|499)\s+"(?:GET|POST|HEAD|OPTIONS)\s+/(?:cgi-bin(?:/[^"\s]*)?|boaform|goform|HNAP1|setup\.cgi|login\.cgi|GponForm|tmUnblock|geoserver)(?:[/?][^"\s]*)?\s+HTTP/(?:1\.[01]|2(?:\.0)?)"

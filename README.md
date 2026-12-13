@@ -16,8 +16,8 @@
 
 - блокировки массового сканирования `.env`, `.git`, `.aws`, `.ssh`, конфигурационных файлов и служебных endpoints;
 - блокировки подозрительных User-Agent сканеров и badbots;
-- rate-based защиты формы авторизации Битрикс24;
-- обнаружения подозрительной автоматизации Bitrix24 REST API;
+- блокировки повторных ошибок входа по событиям безопасности Битрикс24;
+- исключения успешного обратного вызова VibeOffice из `nginx-badbots`;
 - блокировки повторных нарушителей через `recidive`;
 - интеграции с `firewalld` через rich rules;
 - сохранения дефолтного `/etc/fail2ban/jail.conf` без изменений.
@@ -32,7 +32,16 @@
 - nginx на фронте;
 - Apache/PHP на backend;
 - firewalld;
-- Fail2Ban 0.11+.
+- Fail2Ban 1.1.0 в рабочей установке;
+- журнал systemd для SSH и rsyslog с событиями безопасности Битрикс24
+  в `/var/log/messages` для `bitrix-auth-post`;
+- `/var/log/fail2ban.log` для `recidive`.
+
+Перед установкой убедитесь, что события входа поступают в системный журнал
+в формате, который ожидает [фильтр](files/filter.d/bitrix-auth-post.conf).
+Скрипт не настраивает экспорт этих событий. Для уведомлений через
+`action_mwl` проверьте наличие sendmail и whois и задайте локальные
+значения `sender` и `destemail`. Адреса в пакете служат примером.
 
 ## Что устанавливается
 
@@ -40,15 +49,23 @@
 /etc/fail2ban/jail.d/00-firewalld.conf
 /etc/fail2ban/jail.d/10-default.local
 /etc/fail2ban/jail.d/20-bitrixvm.local
+/etc/fail2ban/jail.d/99-revoltage-vibeoffice-webhook.local
 
+/etc/fail2ban/filter.d/nginx-badbots.conf
 /etc/fail2ban/filter.d/nginx-badbots.local
 /etc/fail2ban/filter.d/nginx-bad-scan.conf
+/etc/fail2ban/filter.d/nginx-bad-scan.local
 /etc/fail2ban/filter.d/bitrix-auth-post.conf
-/etc/fail2ban/filter.d/bitrix-rest-abuse.conf
 /etc/fail2ban/filter.d/permanent-ban.conf
 ```
 
-Файл `/etc/fail2ban/jail.conf` пакет не изменяет.
+Файл `/etc/fail2ban/jail.conf` пакет не изменяет. При обновлении передайте
+текущий список доверенных адресов через `--ignore-ip`. Установщик заменит
+перечисленные файлы и сохранит исходные в
+`/etc/fail2ban/backup-bitrixvm-*`. Проверьте прежние локальные переопределения
+и почтовые адреса перед применением. Установщик проверяет конфигурацию
+после замены файлов, пытается включить firewalld и перезапускает Fail2Ban.
+При ошибке файлы из резервной копии нужно вернуть вручную.
 
 ## Активные jail после установки
 
@@ -57,7 +74,6 @@ sshd
 nginx-badbots
 nginx-bad-scan
 bitrix-auth-post
-bitrix-rest-abuse
 recidive
 ```
 
@@ -74,7 +90,7 @@ permanent-ban
 tar -xzf fail2ban-bitrixvm-centos9.tar.gz
 cd fail2ban-bitrixvm-centos9
 
-sudo ./install.sh \
+sudo bash ./install.sh \
   --ssh-port 3350 \
   --ignore-ip "127.0.0.1/8 ::1"
 ```
@@ -82,7 +98,7 @@ sudo ./install.sh \
 Если Fail2Ban или firewalld ещё не установлены:
 
 ```bash
-sudo ./install.sh \
+sudo bash ./install.sh \
   --install-packages \
   --ssh-port 3350 \
   --ignore-ip "127.0.0.1/8 ::1"
@@ -106,7 +122,7 @@ sudo fail2ban-client status
 Ожидаемый набор jail:
 
 ```text
-bitrix-auth-post, bitrix-rest-abuse, nginx-bad-scan, nginx-badbots, recidive, sshd
+bitrix-auth-post, nginx-bad-scan, nginx-badbots, recidive, sshd
 ```
 
 Проверка конкретного jail:
@@ -115,7 +131,6 @@ bitrix-auth-post, bitrix-rest-abuse, nginx-bad-scan, nginx-badbots, recidive, ss
 sudo fail2ban-client status nginx-bad-scan
 sudo fail2ban-client status nginx-badbots
 sudo fail2ban-client status bitrix-auth-post
-sudo fail2ban-client status bitrix-rest-abuse
 sudo fail2ban-client status sshd
 sudo fail2ban-client status recidive
 ```
@@ -123,18 +138,31 @@ sudo fail2ban-client status recidive
 ## Валидация конфигурации
 
 ```bash
-sudo ./scripts/validate.sh
+sudo bash ./scripts/validate.sh
 ```
 
-Или вручную:
+Скрипт показывает итоговые счётчики для журналов nginx и
+`/var/log/messages`. Проверить параметры загруженных jail вручную можно
+следующими командами.
 
 ```bash
 sudo fail2ban-client -t
 
-sudo fail2ban-regex /var/log/nginx/*access*.log /etc/fail2ban/filter.d/nginx-bad-scan.conf --print-all-matched
-sudo fail2ban-regex /var/log/nginx/*access*.log /etc/fail2ban/filter.d/bitrix-auth-post.conf --print-all-matched
-sudo fail2ban-regex /var/log/nginx/*access*.log /etc/fail2ban/filter.d/bitrix-rest-abuse.conf --print-all-matched
+sudo fail2ban-client get nginx-badbots ignoreregex
+sudo fail2ban-client status bitrix-auth-post
+sudo fail2ban-client get bitrix-auth-post logpath
+sudo fail2ban-client get nginx-bad-scan failregex
 ```
+
+## Исключение для VibeOffice
+
+В `nginx-badbots` сохраняется блокировка `Go-http-client/1.1`.
+[Исключение](files/jail.d/99-revoltage-vibeoffice-webhook.local) учитывает
+формат строки access log BitrixVM, код ответа 200, метод POST, HTTP/1.1,
+точный User-Agent и путь
+`/bitrix/services/main/ajax.php?action=disk.api.vibeoffice.webhook`.
+Оно действует только в этом jail и не требует списка IP.
+Совпадение строки с шаблоном не подтверждает личность отправителя.
 
 ## Что ловит nginx-bad-scan
 
@@ -152,13 +180,11 @@ sudo fail2ban-regex /var/log/nginx/*access*.log /etc/fail2ban/filter.d/bitrix-re
 - `WEB-INF`, `META-INF`;
 - `.idea`, `.vscode`;
 - `application.yml`, `application.properties`, `appsettings.*.json`;
-- `serviceaccount.json`, `gcp.json`, `aws_credentials.json`, Firebase credentials;
-- path traversal;
+- `serviceaccount.json`, `gcp.json`, `aws_credentials.json`;
+- кодированные последовательности обхода каталогов;
 - `cgi-bin` exploit probes;
 - WordPress exploit probes;
-- OWA/ECP, GlobalProtect, SonicWall, Geoserver, Cisco probes;
-- open resolver probes: `/dns-query`, `/resolve`, `/query`;
-- SQLi-пробы: `SLEEP()`, `SELECT`, `UNION`.
+- OWA, Geoserver и обращения к служебным адресам PHP и систем мониторинга.
 
 Фильтр специально не использует широкие правила вида:
 
@@ -174,21 +200,18 @@ sudo fail2ban-regex /var/log/nginx/*access*.log /etc/fail2ban/filter.d/bitrix-re
 
 ## Что ловит bitrix-auth-post
 
-`bitrix-auth-post` — это rate-based защита публичной формы авторизации Битрикс24.
-
-Важно: фильтр не определяет факт неверного пароля. Он считает частые POST-запросы к login endpoints и банит IP при превышении порога.
-
-По умолчанию:
-
-```text
-10 POST-запросов за 5 минут → ban на 12 часов
-```
-
-Административный URL `/bitrix/admin/` исключён из фильтра, потому что Битрикс может выполнять легитимные POST-запросы в админке.
+Jail читает новые записи `/var/log/messages` с момента запуска.
+[Фильтр](files/filter.d/bitrix-auth-post.conf) находит ошибки
+`USER_LOGIN` и `USER_LOGIN_NOT_FOUND` модуля `main` с сообщением
+о неправильном логине или пароле на русском или английском языке.
+IP берётся из поля `remoteAddr`. Обычные POST-запросы к форме входа
+не влияют на счётчик. Порог составляет 10 ошибок за 5 минут,
+срок блокировки — 12 часов.
 
 ## Что ловит bitrix-rest-abuse
 
-`bitrix-rest-abuse` предназначен для подозрительной автоматизации Bitrix24 REST API.
+В репозитории сохранён [дополнительный фильтр](files/filter.d/bitrix-rest-abuse.conf)
+для Bitrix24 REST API. Установщик его не копирует и не включает этот jail.
 
 Покрываются частые запросы вида:
 
@@ -274,10 +297,19 @@ curl -k -v https://SERVER_IP/ -H 'Host: bad.example'
 ## Удаление
 
 ```bash
-sudo ./uninstall.sh
+sudo bash ./uninstall.sh
 ```
 
-Скрипт удаляет только файлы, установленные этим пакетом, делает backup и перезапускает Fail2Ban.
+Проверьте резервную копию перед удалением. Скрипт сохраняет текущие файлы
+в `/etc/fail2ban/backup-before-uninstall-bitrixvm-*`, проверяет конфигурацию
+после удаления и перезапускает Fail2Ban. Файл `00-firewalld.conf` остаётся.
+
+Для `nginx-badbots.conf`, `nginx-bad-scan.local` и правила VibeOffice
+установщик сохраняет исходное состояние в `/etc/fail2ban/bitrixvm-original`.
+Не удаляйте этот каталог. При повторной установке сохраняется первая копия.
+При удалении используйте ту же ревизию пакета. Если эти файлы изменились,
+скрипт остановится до удаления. Без записи об установке он их пропустит.
+Остальные файлы при необходимости восстанавливаются вручную из копии.
 
 ## Структура репозитория
 
@@ -295,20 +327,20 @@ fail2ban-bitrixvm-centos9/
 │   ├── jail.d/
 │   │   ├── 00-firewalld.conf
 │   │   ├── 10-default.local
-│   │   └── 20-bitrixvm.local
+│   │   ├── 20-bitrixvm.local
+│   │   └── 99-revoltage-vibeoffice-webhook.local
 │   ├── filter.d/
+│   │   ├── nginx-badbots.conf
 │   │   ├── nginx-badbots.local
 │   │   ├── nginx-bad-scan.conf
+│   │   ├── nginx-bad-scan.local
 │   │   ├── bitrix-auth-post.conf
 │   │   ├── bitrix-rest-abuse.conf
 │   │   └── permanent-ban.conf
 │   └── nginx/
 │       └── 00_invalid_host.conf.example
-├── docs/
-│   └── SECURITY_EVENT_LOG_ANALYSIS.md
-└── .github/
-    └── workflows/
-        └── shellcheck.yml
+└── docs/
+    └── SECURITY_EVENT_LOG_ANALYSIS.md
 ```
 
 ## Рекомендации по эксплуатации

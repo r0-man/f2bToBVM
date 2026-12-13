@@ -48,14 +48,15 @@ if [[ ! -d /etc/fail2ban ]]; then
 fi
 
 percent_check_file() {
-  local file="$1"
-  if grep -vE '^[[:space:]]*(#|$)' "$file" | grep -nP '(?<!%)%(?![%\(])' >/tmp/f2b_percent_check.$$ 2>/dev/null; then
+  local file="$1" invalid rc
+  if invalid=$(grep -nP '^(?!\s*#).*(?<!%)%(?![%\(])' "$file"); then
     echo "ERROR: single percent sign found in active config lines: $file" >&2
-    cat /tmp/f2b_percent_check.$$ >&2
-    rm -f /tmp/f2b_percent_check.$$
+    printf '%s\n' "$invalid" >&2
     exit 1
+  else
+    rc=$?
+    [[ "$rc" -eq 1 ]] || exit "$rc"
   fi
-  rm -f /tmp/f2b_percent_check.$$
 }
 percent_check_file "${PROJECT_DIR}/files/filter.d/nginx-bad-scan.conf"
 
@@ -70,6 +71,28 @@ backup_if_exists() {
   fi
 }
 
+# Эти пути могут уже принадлежать пакету ОС или администратору.
+# Сохраняем исходное состояние один раз, в том числе при повторной установке.
+STATE_DIR=/etc/fail2ban/bitrixvm-original
+install -d -m 0700 "$STATE_DIR" "$STATE_DIR/jail.d" "$STATE_DIR/filter.d"
+for rel in jail.d/99-revoltage-vibeoffice-webhook.local \
+           filter.d/nginx-badbots.conf \
+           filter.d/nginx-bad-scan.local; do
+  original="$STATE_DIR/$rel"
+  target="/etc/fail2ban/$rel"
+  if [[ -L "$target" || ( -e "$target" && ! -f "$target" ) ]]; then
+    echo "ERROR: expected a regular file: $target" >&2
+    exit 1
+  elif [[ -e "$original" || -e "$original.absent" ]]; then
+    continue
+  elif [[ -f "$target" ]]; then
+    cp -a -- "$target" "$original.tmp"
+    mv -- "$original.tmp" "$original"
+  else
+    : > "$original.absent"
+  fi
+done
+
 install_file() {
   local src="$1"
   local dst="$2"
@@ -80,10 +103,12 @@ install_file() {
 install_file "${PROJECT_DIR}/files/jail.d/00-firewalld.conf" /etc/fail2ban/jail.d/00-firewalld.conf
 install_file "${PROJECT_DIR}/files/jail.d/10-default.local" /etc/fail2ban/jail.d/10-default.local
 install_file "${PROJECT_DIR}/files/jail.d/20-bitrixvm.local" /etc/fail2ban/jail.d/20-bitrixvm.local
+install_file "${PROJECT_DIR}/files/jail.d/99-revoltage-vibeoffice-webhook.local" /etc/fail2ban/jail.d/99-revoltage-vibeoffice-webhook.local
+install_file "${PROJECT_DIR}/files/filter.d/nginx-badbots.conf" /etc/fail2ban/filter.d/nginx-badbots.conf
+install_file "${PROJECT_DIR}/files/filter.d/nginx-bad-scan.local" /etc/fail2ban/filter.d/nginx-bad-scan.local
 install_file "${PROJECT_DIR}/files/filter.d/nginx-badbots.local" /etc/fail2ban/filter.d/nginx-badbots.local
 install_file "${PROJECT_DIR}/files/filter.d/nginx-bad-scan.conf" /etc/fail2ban/filter.d/nginx-bad-scan.conf
 install_file "${PROJECT_DIR}/files/filter.d/bitrix-auth-post.conf" /etc/fail2ban/filter.d/bitrix-auth-post.conf
-install_file "${PROJECT_DIR}/files/filter.d/bitrix-rest-abuse.conf" /etc/fail2ban/filter.d/bitrix-rest-abuse.conf
 install_file "${PROJECT_DIR}/files/filter.d/permanent-ban.conf" /etc/fail2ban/filter.d/permanent-ban.conf
 
 sed -i "s|^ignoreip = .*|ignoreip = ${IGNORE_IP}|" /etc/fail2ban/jail.d/10-default.local

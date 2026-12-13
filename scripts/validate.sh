@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ACCESS_LOG="${1:-/var/log/nginx/*access*.log}"
-
 echo "== проверка конфигурации fail2ban =="
 sudo fail2ban-client -t
-
-echo
-echo "== активные jail =="
 sudo fail2ban-client status
 
-echo
+echo "== исключения nginx-badbots для VibeOffice =="
+sudo fail2ban-client get nginx-badbots ignoreregex
+
+# Выводим только статистику, без отдельных событий и содержимого запросов.
+summarize_log() {
+  sudo fail2ban-regex --print-no-missed --print-no-ignored "$1" "$2" |
+    awk '/^Lines: [0-9]+ lines?,/ { print; found = 1 } END { if (!found) exit 1 }'
+}
+
 echo "== совпадения nginx-bad-scan =="
-sudo fail2ban-regex ${ACCESS_LOG} /etc/fail2ban/filter.d/nginx-bad-scan.conf --print-all-matched || true
+if (( $# == 0 )); then
+  set -- /var/log/nginx/*access*.log
+fi
+for access_log in "$@"; do
+  echo "$access_log"
+  summarize_log "$access_log" nginx-bad-scan
+done
 
-echo
-echo "== совпадения bitrix-auth-post =="
-sudo fail2ban-regex ${ACCESS_LOG} /etc/fail2ban/filter.d/bitrix-auth-post.conf --print-all-matched || true
-
-echo
-echo "== совпадения bitrix-rest-abuse =="
-sudo fail2ban-regex ${ACCESS_LOG} /etc/fail2ban/filter.d/bitrix-rest-abuse.conf --print-all-matched || true
+echo "== ошибки входа bitrix-auth-post =="
+summarize_log /var/log/messages bitrix-auth-post

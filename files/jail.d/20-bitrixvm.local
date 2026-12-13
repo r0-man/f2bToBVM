@@ -19,7 +19,7 @@ backend = auto
 findtime = 5m
 maxretry = 1
 bantime = 30d
-action = %(action_)s
+action = %(action_mwl)s
 
 
 [nginx-bad-scan]
@@ -31,31 +31,21 @@ backend = auto
 findtime = 5m
 maxretry = 1
 bantime = 30d
-action = %(action_)s
+action = %(action_mwl)s
 
 
 [bitrix-auth-post]
 enabled = true
 filter = bitrix-auth-post
 port = http,https
-logpath = /var/log/nginx/*access*.log
+logpath = /var/log/messages tail
 backend = auto
 findtime = 5m
 maxretry = 10
 bantime = 12h
 action = %(action_mwl)s
-
-
-[bitrix-rest-abuse]
-enabled = true
-filter = bitrix-rest-abuse
-port = http,https
-logpath = /var/log/nginx/*access*.log
-backend = auto
-findtime = 10m
-maxretry = 20
-bantime = 12h
-action = %(action_mwl)s
+action_mwl = %(action_)s
+             %(mta)s-whois-lines[sender="%(sender)s", dest="%(destemail)s", logpath="/var/log/nginx/*access*.log", chain="%(chain)s"]
 
 
 [recidive]

@@ -1,0 +1,2 @@
+[nginx-badbots]
+ignoreregex = ^[0-9A-Fa-f:.]+ - - \[[ ]*-[ ][0-9]+[.][0-9]+\] 200 "POST /bitrix/services/main/ajax[.]php[?]action=disk[.]api[.]vibeoffice[.]webhook HTTP/1[.]1" [0-9]+ "[^"\r\n]*" "Go-http-client/1[.]1"(?:[ ]|$)
